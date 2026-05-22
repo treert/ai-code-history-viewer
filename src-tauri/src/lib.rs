@@ -485,6 +485,12 @@ fn collect_watch_paths() -> Vec<std::path::PathBuf> {
             paths.push(claude_projects);
         }
 
+        // Claude Internal (~/.claude-internal/projects) — corporate fork
+        let claude_internal_projects = home.join(".claude-internal").join("projects");
+        if claude_internal_projects.is_dir() {
+            paths.push(claude_internal_projects);
+        }
+
         // Load custom Claude paths from user-data.json
         let user_data_path = home.join(".claude-history-viewer").join("user-data.json");
         if let Ok(content) = std::fs::read_to_string(&user_data_path) {

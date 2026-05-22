@@ -344,6 +344,7 @@ mod integration_tests {
 
         let summary = commands::stats::get_global_stats_summary(
             claude_path,
+            None,
             Some(vec!["antigravity".to_string()]),
             Some("billing_total".to_string()),
             None,
@@ -379,6 +380,7 @@ mod integration_tests {
 
         let summary = commands::stats::get_global_stats_summary(
             claude_path,
+            None,
             Some(vec!["antigravity".to_string()]),
             Some("billing_total".to_string()),
             Some("2026-04-12T00:00:00.000Z".to_string()),
@@ -414,6 +416,7 @@ mod integration_tests {
 
         let billing = commands::stats::get_global_stats_summary(
             claude_path.clone(),
+            None,
             Some(vec!["antigravity".to_string()]),
             Some("billing_total".to_string()),
             Some("2026-04-12T00:00:00.000Z".to_string()),
@@ -424,6 +427,7 @@ mod integration_tests {
 
         let conversation = commands::stats::get_global_stats_summary(
             claude_path,
+            None,
             Some(vec!["antigravity".to_string()]),
             Some("conversation_only".to_string()),
             Some("2026-04-12T00:00:00.000Z".to_string()),

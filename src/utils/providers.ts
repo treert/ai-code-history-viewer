@@ -1,6 +1,6 @@
 import type { ProviderId } from "../types";
 
-export const PROVIDER_IDS: ProviderId[] = ["aider", "antigravity", "claude", "cline", "codex", "cursor", "forgecode", "gemini", "opencode"];
+export const PROVIDER_IDS: ProviderId[] = ["aider", "antigravity", "claude", "claude-internal", "cline", "codex", "cursor", "forgecode", "gemini", "opencode"];
 export const DEFAULT_PROVIDER_ID: ProviderId = "claude";
 
 const PROVIDER_TRANSLATIONS: Record<
@@ -10,6 +10,10 @@ const PROVIDER_TRANSLATIONS: Record<
   aider: { key: "common.provider.aider", fallback: "Aider" },
   antigravity: { key: "common.provider.antigravity", fallback: "Antigravity" },
   claude: { key: "common.provider.claude", fallback: "Claude Code" },
+  "claude-internal": {
+    key: "common.provider.claude-internal",
+    fallback: "Claude Code (Internal)",
+  },
   cline: { key: "common.provider.cline", fallback: "Cline" },
   codex: { key: "common.provider.codex", fallback: "Codex CLI" },
   cursor: { key: "common.provider.cursor", fallback: "Cursor" },
@@ -44,6 +48,13 @@ const PROVIDER_SESSION_CAPABILITIES: Record<ProviderId, ProviderSessionCapabilit
     supportsArchiveCreation: false,
   },
   claude: {
+    supportsConversationBreakdown: true,
+    supportsNativeRename: true,
+    supportsResumeCommand: true,
+    supportsSessionDeletion: true,
+    supportsArchiveCreation: true,
+  },
+  "claude-internal": {
     supportsConversationBreakdown: true,
     supportsNativeRename: true,
     supportsResumeCommand: true,
@@ -117,6 +128,7 @@ export function getProviderId(provider?: ProviderId | string): ProviderId {
     case "forgecode":
     case "opencode":
     case "claude":
+    case "claude-internal":
       return provider;
     default:
       return DEFAULT_PROVIDER_ID;
@@ -181,6 +193,8 @@ export function getResumeCommand(
   switch (provider as ProviderId) {
     case "claude":
       return `claude --resume ${sessionId}`;
+    case "claude-internal":
+      return `claude-internal --resume ${sessionId}`;
     case "forgecode":
       return `forge conversation resume ${sessionId}`;
     default:
@@ -205,6 +219,7 @@ export function supportsArchiveCreation(provider?: ProviderId | string): boolean
 
 export const PROVIDER_BADGE_STYLES: Record<ProviderId, string> = {
   claude: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  "claude-internal": "bg-yellow-500/15 text-yellow-700 dark:text-yellow-300",
   codex: "bg-green-500/15 text-green-600 dark:text-green-400",
   cline: "bg-teal-500/15 text-teal-600 dark:text-teal-400",
   cursor: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",

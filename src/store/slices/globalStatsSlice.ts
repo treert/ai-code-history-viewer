@@ -58,8 +58,15 @@ export const createGlobalStatsSlice: StateCreator<
   // from only processing the providers the user has selected.
   loadGlobalStats: async () => {
     const requestId = nextRequestId("globalStats");
-    const { claudePath, activeProviders, dateFilter } = get();
+    const { claudePath, activeProviders, dateFilter, providers } = get();
     if (!claudePath) return;
+
+    // Resolve Claude Internal base path from detected providers (if available).
+    // Claude Internal stats are folded into the Claude pipeline (same JSONL format)
+    // but scanned from a separate root (~/.claude-internal/projects).
+    const claudeInternalPath = providers.find(
+      (p) => p.id === "claude-internal" && p.is_available
+    )?.base_path;
 
     set({ isLoadingGlobalStats: true });
     get().setError(null);
@@ -88,6 +95,7 @@ export const createGlobalStatsSlice: StateCreator<
           activeProviders,
           startDate,
           endDate,
+          claudeInternalPath,
         ),
         canLoadConversationSummary
           ? fetchGlobalStatsSummary(
@@ -96,6 +104,7 @@ export const createGlobalStatsSlice: StateCreator<
               activeProviders,
               startDate,
               endDate,
+              claudeInternalPath,
             ).catch((error) => {
               if (requestId !== getRequestId("globalStats")) {
                 return null;

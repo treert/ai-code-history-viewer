@@ -118,6 +118,7 @@
   "common.update.upToDate": "已是最新版本",
   "common.provider.aider": "Aider",
   "common.provider.claude": "Claude Code",
+  "common.provider.claude-internal": "Claude Code（內部版）",
   "common.provider.cline": "Cline",
   "common.provider.codex": "Codex CLI",
   "common.provider.cursor": "Cursor",

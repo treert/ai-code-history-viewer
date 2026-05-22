@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 pub mod aider;
 pub mod antigravity;
 pub mod claude;
+pub mod claude_internal;
 pub mod cline;
 pub mod codex;
 pub mod cursor;
@@ -16,6 +17,8 @@ pub mod opencode;
 pub enum ProviderId {
     Aider,
     Claude,
+    #[serde(rename = "claude-internal")]
+    ClaudeInternal,
     Cline,
     Codex,
     Cursor,
@@ -30,6 +33,7 @@ impl ProviderId {
         match self {
             Self::Aider => "aider",
             Self::Claude => "claude",
+            Self::ClaudeInternal => "claude-internal",
             Self::Cline => "cline",
             Self::Codex => "codex",
             Self::Cursor => "cursor",
@@ -44,6 +48,7 @@ impl ProviderId {
         match s {
             "aider" => Some(Self::Aider),
             "claude" => Some(Self::Claude),
+            "claude-internal" => Some(Self::ClaudeInternal),
             "cline" => Some(Self::Cline),
             "codex" => Some(Self::Codex),
             "cursor" => Some(Self::Cursor),
@@ -59,6 +64,7 @@ impl ProviderId {
         match self {
             Self::Aider => "Aider",
             Self::Claude => "Claude Code",
+            Self::ClaudeInternal => "Claude Code (Internal)",
             Self::Cline => "Cline",
             Self::Codex => "Codex CLI",
             Self::Cursor => "Cursor",
@@ -84,6 +90,9 @@ pub fn detect_providers() -> Vec<ProviderInfo> {
     let mut providers = Vec::new();
 
     if let Some(info) = claude::detect() {
+        providers.push(info);
+    }
+    if let Some(info) = claude_internal::detect() {
         providers.push(info);
     }
     if let Some(info) = codex::detect() {

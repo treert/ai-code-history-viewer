@@ -212,6 +212,8 @@ pub struct GlobalStatsParams {
     #[serde(default)]
     pub claude_path: Option<String>,
     #[serde(default)]
+    pub claude_internal_path: Option<String>,
+    #[serde(default)]
     pub active_providers: Option<Vec<String>>,
     #[serde(default)]
     pub stats_mode: Option<String>,
@@ -699,6 +701,7 @@ handler_json!(
     |p: GlobalStatsParams| async move {
         commands::stats::get_global_stats_summary(
             p.claude_path.unwrap_or_default(),
+            p.claude_internal_path,
             p.active_providers,
             p.stats_mode,
             p.start_date,

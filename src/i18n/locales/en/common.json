@@ -118,6 +118,7 @@
   "common.update.upToDate": "You have the latest version",
   "common.provider.aider": "Aider",
   "common.provider.claude": "Claude Code",
+  "common.provider.claude-internal": "Claude Code (Internal)",
   "common.provider.cline": "Cline",
   "common.provider.codex": "Codex CLI",
   "common.provider.cursor": "Cursor",

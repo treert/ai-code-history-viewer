@@ -243,18 +243,20 @@ export async function fetchGlobalStatsSummary(
   activeProviders?: ProviderId[],
   startDate?: string,
   endDate?: string,
+  claudeInternalPath?: string,
 ): Promise<GlobalStatsSummary> {
   const normalizedProviders = [...new Set(activeProviders ?? [])].sort();
   const providersKey = normalizedProviders.length > 0
     ? normalizedProviders.join(",")
     : "all";
   const dateKey = `${startDate ?? "none"}:${endDate ?? "none"}`;
-  const key = `globalStatsSummary:${claudePath}:${providersKey}:${statsMode}:${dateKey}`;
+  const key = `globalStatsSummary:${claudePath}:${claudeInternalPath ?? "none"}:${providersKey}:${statsMode}:${dateKey}`;
   return dedupeInFlight(key, async () => {
     const start = performance.now();
 
     const summary = await api<GlobalStatsSummary>("get_global_stats_summary", {
       claudePath,
+      claudeInternalPath,
       activeProviders: normalizedProviders.length > 0 ? normalizedProviders : undefined,
       statsMode,
       startDate,

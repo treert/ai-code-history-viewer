@@ -525,6 +525,7 @@ fn bench_get_global_stats_summary(c: &mut Criterion) {
                         claude_code_history_viewer_lib::commands::stats::get_global_stats_summary(
                             black_box(path_str.clone()),
                             black_box(None),
+                            black_box(None),
                             black_box(mode.clone()),
                             black_box(None),
                             black_box(None),

@@ -226,7 +226,8 @@ fn parse_active_stats_providers(active_providers: Option<Vec<String>>) -> HashSe
     let parsed: HashSet<StatsProvider> = raw_providers
         .into_iter()
         .filter_map(|provider| match provider.as_str() {
-            "claude" => Some(StatsProvider::Claude),
+            // Claude Internal shares Claude's JSONL format and stats path.
+            "claude" | "claude-internal" => Some(StatsProvider::Claude),
             "codex" => Some(StatsProvider::Codex),
             "forgecode" => Some(StatsProvider::ForgeCode),
             "opencode" => Some(StatsProvider::OpenCode),
@@ -3182,12 +3183,18 @@ impl TryFrom<RawLogEntry> for ClaudeMessage {
 /// Return an aggregate stats summary across all selected providers.
 pub async fn get_global_stats_summary(
     claude_path: String,
+    claude_internal_path: Option<String>,
     active_providers: Option<Vec<String>>,
     stats_mode: Option<String>,
     start_date: Option<String>,
     end_date: Option<String>,
 ) -> Result<GlobalStatsSummary, String> {
     let mode = parse_stats_mode(stats_mode);
+    // Determine if claude-internal is explicitly selected (or active_providers is None = all).
+    let include_claude_internal = active_providers
+        .as_ref()
+        .map(|raw| raw.iter().any(|p| p == "claude-internal"))
+        .unwrap_or(true);
     let providers_to_include = parse_active_stats_providers(active_providers);
     let s_limit = parse_date_limit(start_date, "global start_date");
     let e_limit = parse_date_limit(end_date, "global end_date");
@@ -3231,6 +3238,62 @@ pub async fn get_global_stats_summary(
             }
             Err(e) => {
                 log::warn!("Failed to read Claude projects directory: {e}");
+            }
+        }
+    }
+
+    // Claude Internal: scan ~/.claude-internal/projects when selected.
+    // Claude Internal shares Claude's JSONL format, so we reuse the Claude
+    // stats pipeline; project names use a `claude-internal:` prefix to avoid
+    // collisions with Claude project names.
+    if include_claude_internal {
+        let internal_root = claude_internal_path
+            .as_deref()
+            .map(PathBuf::from)
+            .or_else(|| crate::providers::claude_internal::get_base_path().map(PathBuf::from));
+        if let Some(internal_base) = internal_root {
+            let internal_projects_path = internal_base.join("projects");
+            if internal_projects_path.exists() {
+                match fs::read_dir(&internal_projects_path) {
+                    Ok(entries) => {
+                        for project_entry in entries {
+                            let project_entry = match project_entry {
+                                Ok(entry) => entry,
+                                Err(e) => {
+                                    log::warn!(
+                                        "Skipping unreadable Claude Internal project entry: {e}"
+                                    );
+                                    continue;
+                                }
+                            };
+                            let project_path = project_entry.path();
+
+                            if !project_path.is_dir() {
+                                continue;
+                            }
+
+                            let project_name = project_path
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or("Unknown")
+                                .to_string();
+                            project_names.insert(format!("claude-internal:{project_name}"));
+
+                            for entry in WalkDir::new(&project_path)
+                                .into_iter()
+                                .filter_map(std::result::Result::ok)
+                                .filter(|e| {
+                                    e.path().extension().and_then(|s| s.to_str()) == Some("jsonl")
+                                })
+                            {
+                                session_files.push(entry.path().to_path_buf());
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        log::warn!("Failed to read Claude Internal projects directory: {e}");
+                    }
+                }
             }
         }
     }
@@ -4420,6 +4483,7 @@ mod tests {
 
         let global_billing = get_global_stats_summary(
             claude_path_str.clone(),
+            None,
             Some(vec!["claude".to_string()]),
             Some("billing_total".to_string()),
             None,
@@ -4429,6 +4493,7 @@ mod tests {
         .expect("failed to get global billing stats");
         let global_conversation = get_global_stats_summary(
             claude_path_str,
+            None,
             Some(vec!["claude".to_string()]),
             Some("conversation_only".to_string()),
             None,
@@ -4769,6 +4834,7 @@ mod tests {
 
         let summary = get_global_stats_summary(
             claude_path.to_string_lossy().to_string(),
+            None,
             Some(vec!["claude".to_string()]),
             Some("billing_total".to_string()),
             Some("2025-01-10T00:00:00Z".to_string()),
@@ -4909,6 +4975,7 @@ mod tests {
 
         let global_summary = get_global_stats_summary(
             forge_dir.path().to_string_lossy().to_string(),
+            None,
             Some(vec!["forgecode".to_string()]),
             Some("billing_total".to_string()),
             None,

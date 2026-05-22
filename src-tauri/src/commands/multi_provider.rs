@@ -31,6 +31,7 @@ pub async fn scan_all_projects(
     let providers_to_scan = active_providers.unwrap_or_else(|| {
         vec![
             "claude".to_string(),
+            "claude-internal".to_string(),
             "codex".to_string(),
             "gemini".to_string(),
             "forgecode".to_string(),
@@ -84,6 +85,23 @@ pub async fn scan_all_projects(
                     Err(e) => {
                         log::warn!("Custom Claude path scan failed ({}): {e}", custom.path);
                     }
+                }
+            }
+        }
+    }
+
+    // Claude Internal (corporate fork using ~/.claude-internal/projects)
+    if providers_to_scan.iter().any(|p| p == "claude-internal") {
+        if let Some(base) = providers::claude_internal::get_base_path() {
+            match crate::commands::project::scan_projects(base).await {
+                Ok(mut projects) => {
+                    for p in &mut projects {
+                        p.provider = Some("claude-internal".to_string());
+                    }
+                    all_projects.extend(projects);
+                }
+                Err(e) => {
+                    log::warn!("Claude Internal scan failed: {e}");
                 }
             }
         }
@@ -241,6 +259,15 @@ pub async fn load_provider_sessions(
             }
             Ok(sessions)
         }
+        "claude-internal" => {
+            let mut sessions =
+                crate::commands::session::load_project_sessions(project_path, Some(exclude))
+                    .await?;
+            for s in &mut sessions {
+                s.provider = Some("claude-internal".to_string());
+            }
+            Ok(sessions)
+        }
         "codex" => providers::codex::load_sessions(&project_path, exclude),
         "gemini" => providers::gemini::load_sessions(&project_path, exclude),
         "forgecode" => providers::forgecode::load_sessions(&project_path, exclude),
@@ -267,6 +294,14 @@ pub async fn load_provider_messages(
                 if m.provider.is_none() {
                     m.provider = Some("claude".to_string());
                 }
+            }
+            messages
+        }
+        "claude-internal" => {
+            let mut messages =
+                crate::commands::session::load_session_messages(session_path).await?;
+            for m in &mut messages {
+                m.provider = Some("claude-internal".to_string());
             }
             messages
         }
@@ -305,6 +340,7 @@ pub async fn search_all_providers(
     let providers_to_search = active_providers.unwrap_or_else(|| {
         vec![
             "claude".to_string(),
+            "claude-internal".to_string(),
             "codex".to_string(),
             "gemini".to_string(),
             "forgecode".to_string(),
@@ -370,6 +406,30 @@ pub async fn search_all_providers(
                     Err(e) => {
                         log::warn!("Custom Claude path search failed ({}): {e}", custom.path);
                     }
+                }
+            }
+        }
+    }
+
+    // Claude Internal search
+    if providers_to_search.iter().any(|p| p == "claude-internal") {
+        if let Some(base) = providers::claude_internal::get_base_path() {
+            match crate::commands::session::search_messages(
+                base,
+                query.clone(),
+                search_filters.clone(),
+                Some(max_results),
+            )
+            .await
+            {
+                Ok(mut results) => {
+                    for m in &mut results {
+                        m.provider = Some("claude-internal".to_string());
+                    }
+                    all_results.extend(results);
+                }
+                Err(e) => {
+                    log::warn!("Claude Internal search failed: {e}");
                 }
             }
         }

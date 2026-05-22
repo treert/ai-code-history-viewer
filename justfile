@@ -1,8 +1,10 @@
 set dotenv-load
 set windows-powershell := true
 
+HOME_DIR := env_var_or_default('HOME', env_var('USERPROFILE'))
+
 # Put pnpm and mise tools to PATH
-export PATH := env_var('HOME') + '/.cargo/bin' + PATH_VAR_SEP + justfile_directory() + '/node_modules/.bin' + PATH_VAR_SEP + justfile_directory() + '/.mise/shims' + PATH_VAR_SEP + env_var('PATH')
+export PATH := HOME_DIR + '/.cargo/bin' + PATH_VAR_SEP + justfile_directory() + '/node_modules/.bin' + PATH_VAR_SEP + justfile_directory() + '/.mise/shims' + PATH_VAR_SEP + env_var('PATH')
 
 # Uncomment these if you do not already use mise, if you do not have it configured in your shell or $PATH.
 # This will run an isolated, local mise environment, exclusive to this project.
@@ -14,11 +16,19 @@ export PATH := env_var('HOME') + '/.cargo/bin' + PATH_VAR_SEP + justfile_directo
   just --list --unsorted
 
 # setup build environment
+[windows]
 setup: _pre-setup && _post-setup
     # install devtools
-    mise install || true
+    if (Get-Command mise -ErrorAction SilentlyContinue) { mise install } else { Write-Warning "mise is installed but not available in the current shell. Restart your shell and run `just setup` again if you need mise-managed tool versions." }
 
-    pnpm install
+    corepack pnpm install
+
+[unix]
+setup: _pre-setup && _post-setup
+    # install devtools
+    -mise install
+
+    corepack pnpm install
 
 # OS-specific setup
 [windows]
@@ -42,38 +52,38 @@ _post-setup:
 
 # Run live-reload dev server
 dev:
-    tauri dev
+    corepack pnpm exec tauri dev
 
 # Run vite dev server (will not work without tauri, do not run directly)
 vite-dev:
-    vite
+    corepack pnpm exec vite
 
 lint:
-    eslint .
+    corepack pnpm exec eslint .
 
 # Preview production build
 vite-preview:
-    vite preview
+    corepack pnpm exec vite preview
 
 # Build frontend
 [windows]
 frontend-build: sync-version
-    pnpm exec tsc --build
-    pnpm exec vite build
+    corepack pnpm exec tsc --build
+    corepack pnpm exec vite build
 [unix]
 frontend-build: sync-version
-    pnpm exec tsc --build .
-    pnpm exec vite build
+    corepack pnpm exec tsc --build .
+    corepack pnpm exec vite build
 
 [windows]
 tauri-build:
-    tauri build
+    corepack pnpm exec tauri build
 [linux]
 tauri-build:
-    tauri build
+    corepack pnpm exec tauri build
 [macos]
 tauri-build:
-    tauri build --target universal-apple-darwin
+    corepack pnpm exec tauri build --target universal-apple-darwin
 
 # Copy version number from package.json to Cargo.toml
 sync-version:
@@ -81,22 +91,22 @@ sync-version:
 
 # Run Tauri CLI
 tauri *ARGS:
-    tauri {{ARGS}}
+    corepack pnpm exec tauri {{ARGS}}
 
 test:
-    vitest
+    corepack pnpm exec vitest
 
 # Run tests once with verbose output
 test-run:
-    vitest run --reporter=verbose
+    corepack pnpm exec vitest run --reporter=verbose
 
 # Run tests with UI
 test-ui:
-    vitest --ui
+    corepack pnpm exec vitest --ui
 
 # Run simple tests only
 test-simple:
-    vitest run simple
+    corepack pnpm exec vitest run simple
 
 # Setup work environment for a GitHub issue
 issue ISSUE_NUMBER:
@@ -110,81 +120,89 @@ issues:
 
 # Build server binary with embedded frontend (single binary)
 serve-build: frontend-build
-    cd src-tauri && cargo build --release --features webui-server
+    cargo build --manifest-path src-tauri/Cargo.toml --release --features webui-server
 
 # Build and run server (full rebuild)
+[windows]
+serve-build-run: serve-build
+    -./src-tauri/target/release/claude-code-history-viewer.exe --serve
+[unix]
 serve-build-run: serve-build
     -./src-tauri/target/release/claude-code-history-viewer --serve
 
 # Run the already-built server binary (no rebuild, instant start)
+[windows]
+serve *ARGS:
+    -./src-tauri/target/release/claude-code-history-viewer.exe --serve {{ARGS}}
+[unix]
 serve *ARGS:
     -./src-tauri/target/release/claude-code-history-viewer --serve {{ARGS}}
 
 # Run server in development mode (external dist/ for hot reload)
 serve-dev: frontend-build
-    cd src-tauri && cargo run --features webui-server -- --serve --dist ../dist
+    cargo run --manifest-path src-tauri/Cargo.toml --features webui-server -- --serve --dist dist
 
 # ===== Rust Testing Commands =====
 
 # Run Rust tests with cargo test
 # Run Rust tests (single-threaded due to env::set_var("HOME") in tests)
 rust-test:
-    cd src-tauri && cargo test -- --test-threads=1
+    cargo test --manifest-path src-tauri/Cargo.toml -- --test-threads=1
 
 # Run Rust tests with nextest (faster, parallel)
 rust-nextest:
-    cd src-tauri && cargo nextest run
+    cargo nextest run --manifest-path src-tauri/Cargo.toml
 
 # Run Rust tests with coverage
 rust-coverage:
-    cd src-tauri && cargo llvm-cov nextest --html
+    cargo llvm-cov nextest --manifest-path src-tauri/Cargo.toml --html
 
 # Open Rust coverage report
 rust-coverage-open:
-    cd src-tauri && cargo llvm-cov nextest --html --open
+    cargo llvm-cov nextest --manifest-path src-tauri/Cargo.toml --html --open
 
 # Run Rust tests in CI profile
 rust-test-ci:
-    cd src-tauri && cargo nextest run --profile ci
+    cargo nextest run --manifest-path src-tauri/Cargo.toml --profile ci
 
 # Run Rust clippy lints
 rust-lint:
-    cd src-tauri && cargo clippy --all-targets --all-features -- -D warnings
+    cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
 
 # Check Rust formatting
 rust-fmt-check:
-    cd src-tauri && cargo fmt --all -- --check
+    cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 
 # Format Rust code
 rust-fmt:
-    cd src-tauri && cargo fmt --all
+    cargo fmt --manifest-path src-tauri/Cargo.toml --all
 
 # Run Rust benchmarks
 rust-bench:
-    cd src-tauri && cargo bench
+    cargo bench --manifest-path src-tauri/Cargo.toml
 
 # Run Rust security audit
 rust-audit:
-    cd src-tauri && cargo audit
+    cargo audit --file src-tauri/Cargo.lock
 
 # Run all Rust checks (lint, format, test)
 rust-check-all: rust-fmt-check rust-lint rust-test
 
 # Watch and run Rust tests on changes
 rust-watch:
-    cd src-tauri && cargo watch -x test
+    cargo watch --workdir src-tauri -x test
 
 # Generate Rust documentation
 rust-doc:
-    cd src-tauri && cargo doc --no-deps --document-private-items --open
+    cargo doc --manifest-path src-tauri/Cargo.toml --no-deps --document-private-items --open
 
 # Run property-based tests only
 rust-proptest:
-    cd src-tauri && cargo test proptest
+    cargo test --manifest-path src-tauri/Cargo.toml proptest
 
 # Review snapshot changes (insta)
 rust-snapshot-review:
-    cd src-tauri && cargo insta review
+    cargo insta review --manifest-path src-tauri/Cargo.toml
 
 # Install Rust testing tools
 rust-tools-install:

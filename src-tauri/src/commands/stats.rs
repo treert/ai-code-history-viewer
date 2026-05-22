@@ -227,7 +227,7 @@ fn parse_active_stats_providers(active_providers: Option<Vec<String>>) -> HashSe
         .into_iter()
         .filter_map(|provider| match provider.as_str() {
             // Claude Internal shares Claude's JSONL format and stats path.
-            "claude" | "claude-internal" => Some(StatsProvider::Claude),
+            "claude" | "claude-internal" | "codebuddy" => Some(StatsProvider::Claude),
             "codex" => Some(StatsProvider::Codex),
             "forgecode" => Some(StatsProvider::ForgeCode),
             "opencode" => Some(StatsProvider::OpenCode),
@@ -3184,6 +3184,7 @@ impl TryFrom<RawLogEntry> for ClaudeMessage {
 pub async fn get_global_stats_summary(
     claude_path: String,
     claude_internal_path: Option<String>,
+    codebuddy_path: Option<String>,
     active_providers: Option<Vec<String>>,
     stats_mode: Option<String>,
     start_date: Option<String>,
@@ -3194,6 +3195,11 @@ pub async fn get_global_stats_summary(
     let include_claude_internal = active_providers
         .as_ref()
         .map(|raw| raw.iter().any(|p| p == "claude-internal"))
+        .unwrap_or(true);
+    // Determine if codebuddy is explicitly selected (or active_providers is None = all).
+    let include_codebuddy = active_providers
+        .as_ref()
+        .map(|raw| raw.iter().any(|p| p == "codebuddy"))
         .unwrap_or(true);
     let providers_to_include = parse_active_stats_providers(active_providers);
     let s_limit = parse_date_limit(start_date, "global start_date");
@@ -3292,6 +3298,60 @@ pub async fn get_global_stats_summary(
                     }
                     Err(e) => {
                         log::warn!("Failed to read Claude Internal projects directory: {e}");
+                    }
+                }
+            }
+        }
+    }
+
+    // CodeBuddy: scan ~/.codebuddy/projects when selected.
+    // CodeBuddy shares Claude's JSONL format, so we reuse the Claude stats
+    // pipeline; project names use a `codebuddy:` prefix to avoid collisions
+    // with Claude / Claude Internal project names.
+    if include_codebuddy {
+        let codebuddy_root = codebuddy_path
+            .as_deref()
+            .map(PathBuf::from)
+            .or_else(|| crate::providers::codebuddy::get_base_path().map(PathBuf::from));
+        if let Some(codebuddy_base) = codebuddy_root {
+            let codebuddy_projects_path = codebuddy_base.join("projects");
+            if codebuddy_projects_path.exists() {
+                match fs::read_dir(&codebuddy_projects_path) {
+                    Ok(entries) => {
+                        for project_entry in entries {
+                            let project_entry = match project_entry {
+                                Ok(entry) => entry,
+                                Err(e) => {
+                                    log::warn!("Skipping unreadable CodeBuddy project entry: {e}");
+                                    continue;
+                                }
+                            };
+                            let project_path = project_entry.path();
+
+                            if !project_path.is_dir() {
+                                continue;
+                            }
+
+                            let project_name = project_path
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or("Unknown")
+                                .to_string();
+                            project_names.insert(format!("codebuddy:{project_name}"));
+
+                            for entry in WalkDir::new(&project_path)
+                                .into_iter()
+                                .filter_map(std::result::Result::ok)
+                                .filter(|e| {
+                                    e.path().extension().and_then(|s| s.to_str()) == Some("jsonl")
+                                })
+                            {
+                                session_files.push(entry.path().to_path_buf());
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        log::warn!("Failed to read CodeBuddy projects directory: {e}");
                     }
                 }
             }
@@ -4484,6 +4544,7 @@ mod tests {
         let global_billing = get_global_stats_summary(
             claude_path_str.clone(),
             None,
+            None,
             Some(vec!["claude".to_string()]),
             Some("billing_total".to_string()),
             None,
@@ -4493,6 +4554,7 @@ mod tests {
         .expect("failed to get global billing stats");
         let global_conversation = get_global_stats_summary(
             claude_path_str,
+            None,
             None,
             Some(vec!["claude".to_string()]),
             Some("conversation_only".to_string()),
@@ -4835,6 +4897,7 @@ mod tests {
         let summary = get_global_stats_summary(
             claude_path.to_string_lossy().to_string(),
             None,
+            None,
             Some(vec!["claude".to_string()]),
             Some("billing_total".to_string()),
             Some("2025-01-10T00:00:00Z".to_string()),
@@ -4975,6 +5038,7 @@ mod tests {
 
         let global_summary = get_global_stats_summary(
             forge_dir.path().to_string_lossy().to_string(),
+            None,
             None,
             Some(vec!["forgecode".to_string()]),
             Some("billing_total".to_string()),

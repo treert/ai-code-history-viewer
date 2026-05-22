@@ -1,6 +1,6 @@
 import type { ProviderId } from "../types";
 
-export const PROVIDER_IDS: ProviderId[] = ["aider", "antigravity", "claude", "claude-internal", "cline", "codex", "cursor", "forgecode", "gemini", "opencode"];
+export const PROVIDER_IDS: ProviderId[] = ["aider", "antigravity", "claude", "claude-internal", "cline", "codebuddy", "codex", "cursor", "forgecode", "gemini", "opencode"];
 export const DEFAULT_PROVIDER_ID: ProviderId = "claude";
 
 const PROVIDER_TRANSLATIONS: Record<
@@ -15,6 +15,7 @@ const PROVIDER_TRANSLATIONS: Record<
     fallback: "Claude Code (Internal)",
   },
   cline: { key: "common.provider.cline", fallback: "Cline" },
+  codebuddy: { key: "common.provider.codebuddy", fallback: "CodeBuddy" },
   codex: { key: "common.provider.codex", fallback: "Codex CLI" },
   cursor: { key: "common.provider.cursor", fallback: "Cursor" },
   forgecode: { key: "common.provider.forgecode", fallback: "ForgeCode" },
@@ -67,6 +68,13 @@ const PROVIDER_SESSION_CAPABILITIES: Record<ProviderId, ProviderSessionCapabilit
     supportsResumeCommand: false,
     supportsSessionDeletion: false,
     supportsArchiveCreation: false,
+  },
+  codebuddy: {
+    supportsConversationBreakdown: true,
+    supportsNativeRename: true,
+    supportsResumeCommand: true,
+    supportsSessionDeletion: true,
+    supportsArchiveCreation: true,
   },
   codex: {
     supportsConversationBreakdown: false,
@@ -122,6 +130,7 @@ export function getProviderId(provider?: ProviderId | string): ProviderId {
     case "aider":
     case "antigravity":
     case "cline":
+    case "codebuddy":
     case "codex":
     case "cursor":
     case "gemini":
@@ -195,6 +204,8 @@ export function getResumeCommand(
       return `claude --resume ${sessionId}`;
     case "claude-internal":
       return `claude-internal --resume ${sessionId}`;
+    case "codebuddy":
+      return `codebuddy --resume ${sessionId}`;
     case "forgecode":
       return `forge conversation resume ${sessionId}`;
     default:
@@ -220,6 +231,7 @@ export function supportsArchiveCreation(provider?: ProviderId | string): boolean
 export const PROVIDER_BADGE_STYLES: Record<ProviderId, string> = {
   claude: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
   "claude-internal": "bg-yellow-500/15 text-yellow-700 dark:text-yellow-300",
+  codebuddy: "bg-pink-500/15 text-pink-600 dark:text-pink-400",
   codex: "bg-green-500/15 text-green-600 dark:text-green-400",
   cline: "bg-teal-500/15 text-teal-600 dark:text-teal-400",
   cursor: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",

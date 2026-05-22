@@ -491,6 +491,12 @@ fn collect_watch_paths() -> Vec<std::path::PathBuf> {
             paths.push(claude_internal_projects);
         }
 
+        // CodeBuddy (~/.codebuddy/projects) — Claude-compatible CLI
+        let codebuddy_projects = home.join(".codebuddy").join("projects");
+        if codebuddy_projects.is_dir() {
+            paths.push(codebuddy_projects);
+        }
+
         // Load custom Claude paths from user-data.json
         let user_data_path = home.join(".claude-history-viewer").join("user-data.json");
         if let Ok(content) = std::fs::read_to_string(&user_data_path) {

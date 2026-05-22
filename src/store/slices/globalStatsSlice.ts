@@ -68,6 +68,11 @@ export const createGlobalStatsSlice: StateCreator<
       (p) => p.id === "claude-internal" && p.is_available
     )?.base_path;
 
+    // Resolve CodeBuddy base path. Same pipeline as Claude (~/.codebuddy/projects).
+    const codebuddyPath = providers.find(
+      (p) => p.id === "codebuddy" && p.is_available
+    )?.base_path;
+
     set({ isLoadingGlobalStats: true });
     get().setError(null);
 
@@ -96,6 +101,7 @@ export const createGlobalStatsSlice: StateCreator<
           startDate,
           endDate,
           claudeInternalPath,
+          codebuddyPath,
         ),
         canLoadConversationSummary
           ? fetchGlobalStatsSummary(
@@ -105,6 +111,7 @@ export const createGlobalStatsSlice: StateCreator<
               startDate,
               endDate,
               claudeInternalPath,
+              codebuddyPath,
             ).catch((error) => {
               if (requestId !== getRequestId("globalStats")) {
                 return null;

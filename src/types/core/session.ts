@@ -8,7 +8,7 @@
 // Provider Types
 // ============================================================================
 
-export type ProviderId = "aider" | "antigravity" | "claude" | "claude-internal" | "cline" | "codex" | "cursor" | "forgecode" | "gemini" | "opencode";
+export type ProviderId = "aider" | "antigravity" | "claude" | "claude-internal" | "cline" | "codebuddy" | "codex" | "cursor" | "forgecode" | "gemini" | "opencode";
 
 export interface ProviderInfo {
   id: ProviderId;

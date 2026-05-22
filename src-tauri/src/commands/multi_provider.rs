@@ -32,6 +32,7 @@ pub async fn scan_all_projects(
         vec![
             "claude".to_string(),
             "claude-internal".to_string(),
+            "codebuddy".to_string(),
             "codex".to_string(),
             "gemini".to_string(),
             "forgecode".to_string(),
@@ -102,6 +103,23 @@ pub async fn scan_all_projects(
                 }
                 Err(e) => {
                     log::warn!("Claude Internal scan failed: {e}");
+                }
+            }
+        }
+    }
+
+    // CodeBuddy (Claude-compatible CLI using ~/.codebuddy/projects)
+    if providers_to_scan.iter().any(|p| p == "codebuddy") {
+        if let Some(base) = providers::codebuddy::get_base_path() {
+            match crate::commands::project::scan_projects(base).await {
+                Ok(mut projects) => {
+                    for p in &mut projects {
+                        p.provider = Some("codebuddy".to_string());
+                    }
+                    all_projects.extend(projects);
+                }
+                Err(e) => {
+                    log::warn!("CodeBuddy scan failed: {e}");
                 }
             }
         }
@@ -268,6 +286,15 @@ pub async fn load_provider_sessions(
             }
             Ok(sessions)
         }
+        "codebuddy" => {
+            let mut sessions =
+                crate::commands::session::load_project_sessions(project_path, Some(exclude))
+                    .await?;
+            for s in &mut sessions {
+                s.provider = Some("codebuddy".to_string());
+            }
+            Ok(sessions)
+        }
         "codex" => providers::codex::load_sessions(&project_path, exclude),
         "gemini" => providers::gemini::load_sessions(&project_path, exclude),
         "forgecode" => providers::forgecode::load_sessions(&project_path, exclude),
@@ -302,6 +329,14 @@ pub async fn load_provider_messages(
                 crate::commands::session::load_session_messages(session_path).await?;
             for m in &mut messages {
                 m.provider = Some("claude-internal".to_string());
+            }
+            messages
+        }
+        "codebuddy" => {
+            let mut messages =
+                crate::commands::session::load_session_messages(session_path).await?;
+            for m in &mut messages {
+                m.provider = Some("codebuddy".to_string());
             }
             messages
         }
@@ -341,6 +376,7 @@ pub async fn search_all_providers(
         vec![
             "claude".to_string(),
             "claude-internal".to_string(),
+            "codebuddy".to_string(),
             "codex".to_string(),
             "gemini".to_string(),
             "forgecode".to_string(),
@@ -430,6 +466,30 @@ pub async fn search_all_providers(
                 }
                 Err(e) => {
                     log::warn!("Claude Internal search failed: {e}");
+                }
+            }
+        }
+    }
+
+    // CodeBuddy search
+    if providers_to_search.iter().any(|p| p == "codebuddy") {
+        if let Some(base) = providers::codebuddy::get_base_path() {
+            match crate::commands::session::search_messages(
+                base,
+                query.clone(),
+                search_filters.clone(),
+                Some(max_results),
+            )
+            .await
+            {
+                Ok(mut results) => {
+                    for m in &mut results {
+                        m.provider = Some("codebuddy".to_string());
+                    }
+                    all_results.extend(results);
+                }
+                Err(e) => {
+                    log::warn!("CodeBuddy search failed: {e}");
                 }
             }
         }

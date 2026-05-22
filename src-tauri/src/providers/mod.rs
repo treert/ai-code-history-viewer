@@ -5,6 +5,7 @@ pub mod antigravity;
 pub mod claude;
 pub mod claude_internal;
 pub mod cline;
+pub mod codebuddy;
 pub mod codex;
 pub mod cursor;
 pub mod forgecode;
@@ -20,6 +21,7 @@ pub enum ProviderId {
     #[serde(rename = "claude-internal")]
     ClaudeInternal,
     Cline,
+    CodeBuddy,
     Codex,
     Cursor,
     Gemini,
@@ -35,6 +37,7 @@ impl ProviderId {
             Self::Claude => "claude",
             Self::ClaudeInternal => "claude-internal",
             Self::Cline => "cline",
+            Self::CodeBuddy => "codebuddy",
             Self::Codex => "codex",
             Self::Cursor => "cursor",
             Self::Gemini => "gemini",
@@ -50,6 +53,7 @@ impl ProviderId {
             "claude" => Some(Self::Claude),
             "claude-internal" => Some(Self::ClaudeInternal),
             "cline" => Some(Self::Cline),
+            "codebuddy" => Some(Self::CodeBuddy),
             "codex" => Some(Self::Codex),
             "cursor" => Some(Self::Cursor),
             "gemini" => Some(Self::Gemini),
@@ -66,6 +70,7 @@ impl ProviderId {
             Self::Claude => "Claude Code",
             Self::ClaudeInternal => "Claude Code (Internal)",
             Self::Cline => "Cline",
+            Self::CodeBuddy => "CodeBuddy",
             Self::Codex => "Codex CLI",
             Self::Cursor => "Cursor",
             Self::Gemini => "Gemini CLI",
@@ -93,6 +98,9 @@ pub fn detect_providers() -> Vec<ProviderInfo> {
         providers.push(info);
     }
     if let Some(info) = claude_internal::detect() {
+        providers.push(info);
+    }
+    if let Some(info) = codebuddy::detect() {
         providers.push(info);
     }
     if let Some(info) = codex::detect() {

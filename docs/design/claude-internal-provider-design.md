@@ -261,3 +261,20 @@ Live updates (new sessions, edits) propagate to the UI through the existing even
 - `cargo check --manifest-path src-tauri/Cargo.toml` — clean (no warnings, no errors).
 - `npx tsc --noEmit` — clean (no type errors).
 - Smoke testing: with `~/.claude-internal/projects/...` populated, the provider tab appears with the yellow badge, sessions load/search correctly, and the global analytics totals include claude-internal session costs.
+
+## 13. Addendum: CodeBuddy Provider
+
+A second Claude-compatible CLI (`~/.codebuddy/`) was added later using the **exact same recipe** documented in this file. The pattern is now generalizable for any Claude-format-compatible fork:
+
+| Concern | Implementation |
+|---------|---------------|
+| Detection module | `src-tauri/src/providers/codebuddy.rs` mirrors `claude_internal.rs` with `~/.codebuddy` base. |
+| Provider identity | `ProviderId::CodeBuddy` (string `"codebuddy"`); display name `CodeBuddy`. |
+| Multi-provider pipeline | A `codebuddy` branch in each of `scan_all_projects`, `load_provider_sessions`, `load_provider_messages`, `search_all_providers` reuses the Claude pipeline with `~/.codebuddy` as the base path. |
+| Stats folding | `parse_active_stats_providers` collapses `"codebuddy"` into `StatsProvider::Claude`. `get_global_stats_summary` adds a `codebuddy_path: Option<String>` parameter and a parallel scan loop that prefixes project names with `codebuddy:`. |
+| Watching | `lib::collect_watch_paths` watches `~/.codebuddy/projects` if present. |
+| Frontend | `ProviderId` union, `PROVIDER_IDS`, `PROVIDER_TRANSLATIONS`, `PROVIDER_SESSION_CAPABILITIES`, `getResumeCommand` (`codebuddy --resume <id>`), `PROVIDER_BADGE_STYLES` (pink). |
+| Stats wiring | `fetchGlobalStatsSummary` adds a `codebuddyPath` parameter; `globalStatsSlice` resolves it from detected providers and threads it through both stats fetches. |
+| i18n | `common.provider.codebuddy` = `CodeBuddy` in all five locales; `types.generated.ts` extended in both key unions. |
+
+Backward compatibility, self-disabling behavior (when `~/.codebuddy/` is absent), and all design principles (P1–P5) carry over identically.
